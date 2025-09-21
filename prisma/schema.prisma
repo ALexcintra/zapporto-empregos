@@ -1,0 +1,962 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Modelo base do usuário
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      UserRole @default(CANDIDATE)
+  avatar    String?
+  
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lastLogin DateTime?
+  
+  // Relações
+  candidate Candidate?
+  company   Company?
+  
+  // Sistema
+  notifications           Notification[]
+  sentMessages            Message[]        @relation("SentMessages")
+  receivedMessages        Message[]        @relation("ReceivedMessages")
+  conversationsAsParticipant1 Conversation[] @relation("ConversationParticipant1")
+  conversationsAsParticipant2 Conversation[] @relation("ConversationParticipant2")
+  auditLogs               AuditLog[]
+  donations               Donation[]
+  
+  @@map("users")
+}
+
+enum UserRole {
+  CANDIDATE
+  COMPANY
+  ADMIN
+}
+
+// Perfil do candidato
+model Candidate {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Informações pessoais
+  phone       String?
+  cpf         String?  @unique
+  birthDate   DateTime?
+  address     String?
+  city        String?  @default("Porto Seguro")
+  state       String?  @default("BA")
+  zipCode     String?
+  
+  // Perfil profissional
+  bio         String?
+  skills      String?  // JSON array como string
+  experience  String?  // JSON como string
+  education   String?  // JSON como string
+  resume      String?  // URL do currículo
+  
+  // Preferências
+  desiredSalary     Float?
+  workPreference    WorkType?
+  availableFrom     DateTime?
+  
+  // Métricas
+  rating            Float?   @default(0)
+  totalRatings      Int      @default(0)
+  profileViewsCount Int      @default(0)
+  profileCompleteness Int    @default(0)
+  
+  // Configurações
+  isPublic          Boolean  @default(true)
+  allowMessages     Boolean  @default(true)
+  emailNotifications Boolean @default(true)
+  
+  // Relacionamentos
+  applications      Application[]
+  receivedRatings   CandidateRating[]
+  receivedReviews   CandidateReview[]
+  receivedInvites   JobInvite[]
+  profileViews      ProfileView[]
+  careerGoals       CareerGoal[]
+  achievements      Achievement[]
+  companyInvites    CompanyInvite[]
+  matchingScores    MatchingScore[]
+  savedJobs         SavedJob[]
+  
+  @@map("candidates")
+}
+
+// Perfil da empresa
+model Company {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Informações corporativas
+  name        String
+  cnpj        String?  @unique
+  description String?
+  industry    String?
+  size        CompanySize?
+  website     String?
+  logo        String?  // URL do logo
+  
+  // Localização
+  address     String?
+  city        String?  @default("Porto Seguro")
+  state       String?  @default("BA")
+  zipCode     String?
+  
+  // Status e segurança
+  isVerified  Boolean  @default(false)
+  isPublic    Boolean  @default(true)
+  isActive    Boolean  @default(true)  // Para soft delete
+  
+  // Métricas
+  rating      Float?   @default(0)
+  totalRatings Int     @default(0)
+  totalJobs   Int      @default(0)
+  totalHires  Int      @default(0)
+  
+  // Auditoria e segurança
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  lastLoginAt DateTime?
+  
+  // Relacionamentos
+  jobs        Job[]
+  ratings     CompanyRating[]
+  reviews     CompanyReview[]
+  invites     JobInvite[]
+  companyInvites CompanyInvite[]
+  matchingScores MatchingScore[]
+  
+  @@map("companies")
+  @@index([isActive, isVerified, isPublic])  // Performance e segurança
+  @@index([city, state])  // Busca por localização
+  @@index([industry])     // Busca por setor
+}
+
+enum CompanySize {
+  MICRO      // até 9 funcionários
+  SMALL      // 10-49 funcionários
+  MEDIUM     // 50-249 funcionários
+  LARGE      // 250+ funcionários
+}
+
+// Modelo da vaga
+model Job {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  // Informações básicas
+  title       String
+  description String
+  requirements String?
+  benefits    String?
+  
+  // Compensação
+  salary      Float?
+  salaryType  SalaryType?
+  salaryMax   Float?
+  
+  // Modalidade
+  workType    WorkType  @default(ONSITE)
+  location    String?
+  isRemote    Boolean   @default(false)
+  
+  // Categorização
+  category    String?
+  experienceLevel ExperienceLevel @default(ENTRY)
+  skills      String?  // JSON array como string
+  
+  // Status e configurações
+  isActive    Boolean   @default(true)
+  isFeatured  Boolean   @default(false)
+  maxApplications Int?
+  expiresAt   DateTime?
+  
+  // Métricas
+  views       Int       @default(0)
+  applications Int      @default(0)
+  
+  // Auditoria
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relacionamentos
+  jobApplications Application[]
+  invites     JobInvite[]
+  matchingScores MatchingScore[]
+  savedByUsers    SavedJob[]
+  
+  @@map("jobs")
+}
+
+enum WorkType {
+  ONSITE
+  REMOTE
+  HYBRID
+}
+
+enum SalaryType {
+  MONTHLY
+  HOURLY
+  ANNUAL
+}
+
+enum ExperienceLevel {
+  ENTRY
+  JUNIOR
+  MID
+  SENIOR
+  EXECUTIVE
+}
+
+// Candidaturas
+model Application {
+  id          String   @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId       String
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  // Dados da candidatura
+  coverLetter String?
+  resumeUrl   String? // URL do currículo enviado
+  status      ApplicationStatus @default(PENDING)
+  notes       String? // Notas da empresa
+  
+  // Auditoria
+  appliedAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@unique([candidateId, jobId])
+  @@map("applications")
+}
+
+enum ApplicationStatus {
+  PENDING
+  REVIEWING
+  INTERVIEW
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+// Sistema de avaliações - Empresas avaliam candidatos
+model CandidateRating {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  companyId   String
+  
+  rating      Int       // 1-5
+  comment     String?
+  isPublic    Boolean   @default(true)
+  
+  // Categorias de avaliação
+  punctuality     Int? // 1-5
+  workQuality     Int? // 1-5
+  communication   Int? // 1-5
+  teamwork        Int? // 1-5
+  
+  createdAt   DateTime  @default(now())
+  
+  @@unique([candidateId, companyId])
+  @@map("candidate_ratings")
+}
+
+// Sistema de avaliações - Candidatos avaliam empresas
+model CompanyRating {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidateId String
+  
+  rating      Int       // 1-5
+  comment     String?
+  isPublic    Boolean   @default(true)
+  
+  // Categorias de avaliação
+  workEnvironment Int? // 1-5
+  benefits        Int? // 1-5
+  management      Int? // 1-5
+  growth          Int? // 1-5
+  
+  createdAt   DateTime  @default(now())
+  
+  @@unique([companyId, candidateId])
+  @@map("company_ratings")
+}
+
+// Sistema de avaliações detalhadas - Candidatos avaliam empresas
+model CompanyReview {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidateId String
+  
+  // Avaliação geral
+  overallRating    Int       // 1-5
+  title           String?
+  comment         String?
+  
+  // Avaliações específicas
+  workEnvironment Int? // 1-5
+  benefits        Int? // 1-5
+  management      Int? // 1-5
+  careerGrowth    Int? // 1-5
+  workLifeBalance Int? // 1-5
+  compensation    Int? // 1-5
+  culture         Int? // 1-5
+  
+  // Feedback detalhado
+  pros            String?
+  cons            String?
+  advice          String? // Conselhos para a gestão
+  
+  // Contexto do trabalho
+  jobTitle        String?
+  department      String?
+  workDuration    String? // Ex: "6 meses", "2 anos"
+  employmentType  EmploymentType?
+  
+  // Status e moderação
+  isPublic        Boolean   @default(true)
+  isVerified      Boolean   @default(false) // Verificado como funcionário real
+  isModerated     Boolean   @default(false)
+  moderationNotes String?
+  
+  // Métricas de engajamento
+  helpfulVotes    Int       @default(0)
+  reportCount     Int       @default(0)
+  
+  // Relacionamentos
+  helpfulVotesList ReviewHelpfulVote[]
+  reports         ReviewReport[]
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@unique([companyId, candidateId])
+  @@map("company_reviews")
+  @@index([companyId, isPublic, isModerated])
+  @@index([overallRating])
+}
+
+// Sistema de avaliações detalhadas - Empresas avaliam candidatos
+model CandidateReview {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  companyId   String
+  
+  // Avaliação geral
+  overallRating   Int       // 1-5
+  title          String?
+  comment        String?
+  
+  // Avaliações específicas
+  technicalSkills Int? // 1-5
+  communication   Int? // 1-5
+  teamwork        Int? // 1-5
+  punctuality     Int? // 1-5
+  workQuality     Int? // 1-5
+  problemSolving  Int? // 1-5
+  adaptability    Int? // 1-5
+  leadership      Int? // 1-5
+  
+  // Feedback detalhado
+  strengths       String?
+  areasForImprovement String?
+  recommendations String?
+  
+  // Contexto do trabalho
+  position        String?
+  project         String?
+  workDuration    String?
+  
+  // Recomendação
+  wouldHireAgain  Boolean?
+  wouldRecommend  Boolean?
+  
+  // Status e moderação
+  isPublic        Boolean   @default(true)
+  isVerified      Boolean   @default(false)
+  isModerated     Boolean   @default(false)
+  moderationNotes String?
+  
+  // Métricas de engajamento
+  helpfulVotes    Int       @default(0)
+  reportCount     Int       @default(0)
+  
+  // Relacionamentos
+  helpfulVotesList ReviewHelpfulVote[]
+  reports         ReviewReport[]
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@unique([candidateId, companyId])
+  @@map("candidate_reviews")
+  @@index([candidateId, isPublic, isModerated])
+  @@index([overallRating])
+}
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+  TEMPORARY
+}
+
+// Sistema de votos úteis para reviews
+model ReviewHelpfulVote {
+  id       String @id @default(cuid())
+  userId   String
+  
+  // Pode ser para company review ou candidate review
+  companyReviewId   String?
+  companyReview     CompanyReview? @relation(fields: [companyReviewId], references: [id], onDelete: Cascade)
+  candidateReviewId String?
+  candidateReview   CandidateReview? @relation(fields: [candidateReviewId], references: [id], onDelete: Cascade)
+  
+  isHelpful Boolean // true = útil, false = não útil
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, companyReviewId])
+  @@unique([userId, candidateReviewId])
+  @@map("review_helpful_votes")
+}
+
+// Sistema de denúncias de reviews
+model ReviewReport {
+  id       String @id @default(cuid())
+  userId   String
+  
+  // Pode ser para company review ou candidate review
+  companyReviewId   String?
+  companyReview     CompanyReview? @relation(fields: [companyReviewId], references: [id], onDelete: Cascade)
+  candidateReviewId String?
+  candidateReview   CandidateReview? @relation(fields: [candidateReviewId], references: [id], onDelete: Cascade)
+  
+  reason    ReportReason
+  details   String?
+  status    ReportStatus @default(PENDING)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  @@unique([userId, companyReviewId])
+  @@unique([userId, candidateReviewId])
+  @@map("review_reports")
+}
+
+enum ReportReason {
+  INAPPROPRIATE_CONTENT
+  FAKE_REVIEW
+  SPAM
+  HARASSMENT
+  DISCRIMINATION
+  PRIVACY_VIOLATION
+  OTHER
+}
+
+enum ReportStatus {
+  PENDING
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+// Sistema de convites
+model JobInvite {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId       String?
+  job         Job?      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  message     String?
+  status      InviteStatus @default(PENDING)
+  expiresAt   DateTime?
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@map("job_invites")
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+// Sistema de conversas
+model Conversation {
+  id           String   @id @default(cuid())
+  
+  // Participantes
+  participant1Id String
+  participant1   User   @relation("ConversationParticipant1", fields: [participant1Id], references: [id], onDelete: Cascade)
+  participant2Id String
+  participant2   User   @relation("ConversationParticipant2", fields: [participant2Id], references: [id], onDelete: Cascade)
+  
+  // Metadados
+  lastMessageAt DateTime @default(now())
+  isActive      Boolean  @default(true)
+  
+  // Relacionamentos
+  messages      Message[]
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@unique([participant1Id, participant2Id])
+  @@map("conversations")
+}
+
+// Sistema de mensagens expandido
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  senderId       String
+  sender         User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId     String
+  receiver       User         @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  
+  // Conteúdo
+  content        String
+  messageType    MessageType  @default(TEXT)
+  attachmentUrl  String?      // Para arquivos/imagens
+  
+  // Status
+  isRead         Boolean      @default(false)
+  readAt         DateTime?
+  isDelivered    Boolean      @default(false)
+  deliveredAt    DateTime?
+  
+  // Metadados
+  isEdited       Boolean      @default(false)
+  editedAt       DateTime?
+  isDeleted      Boolean      @default(false)
+  deletedAt      DateTime?
+  
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  
+  @@map("messages")
+  @@index([conversationId, createdAt])
+  @@index([senderId, createdAt])
+  @@index([receiverId, isRead])
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  FILE
+  SYSTEM
+}
+
+// Sistema de notificações
+model Notification {
+  id       String           @id @default(cuid())
+  userId   String
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type     NotificationType
+  title    String
+  message  String
+  data     String?          // JSON adicional
+  isRead   Boolean          @default(false)
+  
+  createdAt DateTime        @default(now())
+  
+  @@map("notifications")
+}
+
+enum NotificationType {
+  APPLICATION_RECEIVED
+  APPLICATION_STATUS_CHANGED
+  NEW_MESSAGE
+  JOB_INVITE
+  RATING_RECEIVED
+  SYSTEM_ANNOUNCEMENT
+}
+
+// Visualizações de perfil
+model ProfileView {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  viewerId    String?   // null para views anônimas
+  
+  createdAt   DateTime  @default(now())
+  
+  @@map("profile_views")
+}
+
+// Metas de carreira
+model CareerGoal {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  
+  title       String
+  description String?
+  targetDate  DateTime?
+  isCompleted Boolean   @default(false)
+  progress    Int       @default(0) // 0-100%
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@map("career_goals")
+}
+
+// Sistema de conquistas
+model Achievement {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  
+  type        AchievementType
+  title       String
+  description String?
+  icon        String?
+  unlockedAt  DateTime @default(now())
+  
+  @@map("achievements")
+}
+
+enum AchievementType {
+  PROFILE_COMPLETE
+  FIRST_APPLICATION
+  FIRST_INTERVIEW
+  FIRST_JOB
+  RATING_MILESTONE
+  SKILL_ENDORSEMENT
+  DONOR_BADGE
+}
+
+// Sistema de doações
+model Donation {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  amount    Float
+  currency  String      @default("BRL")
+  status    DonationStatus @default(PENDING)
+  
+  // Stripe
+  stripePaymentIntentId String?
+  stripeSessionId       String?
+  
+  // Benefícios
+  tier      DonationTier?
+  
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  
+  @@map("donations")
+}
+
+enum DonationStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum DonationTier {
+  SUPPORTER    // R$ 10-49
+  CONTRIBUTOR  // R$ 50-99
+  SPONSOR      // R$ 100+
+}
+
+// Sistema de convites de empresas (funcionalidade avançada)
+model CompanyInvite {
+  id          String    @id @default(cuid())
+  companyId   String
+  candidateId String
+  
+  // Relações
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  
+  // Conteúdo do convite
+  title       String
+  message     String
+  position    String?
+  salaryOffer Float?
+  benefits    String?   // JSON
+  
+  // Status e configurações
+  status      InviteStatus @default(PENDING)
+  priority    InvitePriority @default(NORMAL)
+  expiresAt   DateTime?
+  
+  // Métricas
+  viewedAt    DateTime?
+  respondedAt DateTime?
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@map("company_invites")
+  @@index([companyId, status])
+  @@index([candidateId, status])
+}
+
+enum InvitePriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+// Sistema de matching inteligente com IA
+model MatchingScore {
+  id          String    @id @default(cuid())
+  candidateId String
+  jobId       String
+  companyId   String
+  
+  // Relações
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  // Scores de compatibilidade (0-100)
+  overallScore     Float
+  skillsScore      Float
+  experienceScore  Float
+  locationScore    Float
+  salaryScore      Float
+  cultureScore     Float?
+  
+  // Análise detalhada
+  matchingFactors  String?   // JSON com fatores que contribuíram
+  missingSkills    String?   // JSON com skills em falta
+  recommendations  String?   // JSON com recomendações
+  
+  // Metadados da IA
+  aiProvider      AIProvider
+  aiModel         String
+  processingTime  Int?      // em millisegundos
+  confidence      Float?    // 0-1
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  @@unique([candidateId, jobId])
+  @@map("matching_scores")
+  @@index([overallScore])
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+// Sistema de recomendações personalizadas
+model Recommendation {
+  id          String    @id @default(cuid())
+  userId      String
+  
+  // Tipo de recomendação
+  type        RecommendationType
+  targetId    String    // ID da vaga ou candidato recomendado
+  targetType  String    // 'job' ou 'candidate'
+  
+  // Score e relevância
+  relevanceScore Float   // 0-100
+  reason         String? // Motivo da recomendação
+  factors        String? // JSON com fatores considerados
+  
+  // Status
+  isViewed       Boolean @default(false)
+  isClicked      Boolean @default(false)
+  isApplied      Boolean @default(false)
+  isDismissed    Boolean @default(false)
+  
+  // Metadados da IA
+  aiProvider     AIProvider
+  aiModel        String
+  
+  createdAt      DateTime @default(now())
+  viewedAt       DateTime?
+  clickedAt      DateTime?
+  
+  @@map("recommendations")
+  @@index([userId, type, isDismissed])
+  @@index([relevanceScore])
+}
+
+enum RecommendationType {
+  JOB_FOR_CANDIDATE
+  CANDIDATE_FOR_JOB
+  SKILL_IMPROVEMENT
+  CAREER_PATH
+  SALARY_NEGOTIATION
+}
+
+// Insights de mercado e tendências salariais
+model MarketInsight {
+  id          String    @id @default(cuid())
+  
+  // Categorização
+  type        InsightType
+  category    String    // cargo, setor, região, etc.
+  subcategory String?
+  
+  // Dados do insight
+  title       String
+  description String
+  data        String    // JSON com dados estatísticos
+  
+  // Métricas
+  avgSalary   Float?
+  minSalary   Float?
+  maxSalary   Float?
+  jobCount    Int?
+  demandScore Float?    // 0-100
+  
+  // Localização
+  city        String?
+  state       String?
+  region      String?
+  
+  // Período de análise
+  periodStart DateTime
+  periodEnd   DateTime
+  
+  // Metadados
+  isPublic    Boolean   @default(true)
+  confidence  Float?    // 0-1
+  sampleSize  Int?
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  @@map("market_insights")
+  @@index([type, category])
+  @@index([city, state])
+  @@index([periodStart, periodEnd])
+}
+
+enum InsightType {
+  SALARY_TREND
+  JOB_DEMAND
+  SKILL_DEMAND
+  MARKET_GROWTH
+  COMPETITION_LEVEL
+  HIRING_TREND
+}
+
+// Logs de uso de IA
+model AIUsageLog {
+  id          String    @id @default(cuid())
+  userId      String?
+  
+  // Detalhes da operação
+  operation   AIOperation
+  provider    AIProvider
+  model       String
+  
+  // Métricas
+  tokensUsed  Int?
+  cost        Float?
+  duration    Int?      // em millisegundos
+  
+  // Status
+  status      AIStatus
+  errorMessage String?
+  
+  // Contexto
+  requestData String?   // JSON (sem dados sensíveis)
+  responseData String?  // JSON (sem dados sensíveis)
+  
+  createdAt   DateTime  @default(now())
+  
+  @@map("ai_usage_logs")
+  @@index([provider, operation])
+  @@index([createdAt])
+}
+
+enum AIProvider {
+  OPENAI
+  GEMINI
+  DEEPSEEK
+  ANTHROPIC
+}
+
+enum AIOperation {
+  MATCHING
+  RECOMMENDATION
+  CV_ANALYSIS
+  SKILL_EXTRACTION
+  MARKET_ANALYSIS
+  CONTENT_GENERATION
+  TRANSLATION
+}
+
+enum AIStatus {
+  SUCCESS
+  PARTIAL_SUCCESS
+  FAILED
+  TIMEOUT
+  RATE_LIMITED
+}
+
+// Vagas salvas pelos candidatos
+model SavedJob {
+  id          String    @id @default(cuid())
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId       String
+  job         Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  
+  savedAt     DateTime  @default(now())
+  
+  @@unique([candidateId, jobId])
+  @@map("saved_jobs")
+  @@index([candidateId])
+  @@index([jobId])
+}
+
+// Logs de auditoria
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  
+  action    String
+  resource  String
+  details   String?  // JSON
+  ipAddress String?
+  userAgent String?
+  
+  createdAt DateTime @default(now())
+  
+  @@map("audit_logs")
+}
