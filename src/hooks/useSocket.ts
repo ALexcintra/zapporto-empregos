@@ -85,7 +85,8 @@ export function useSocket(): UseSocketReturn {
         : 'http://localhost:3000', {
         path: '/api/socket/io',
         auth: {
-          token: 'session-token' // Simplificado para este exemplo
+          userId: session.user.id,
+          sessionToken: session.user.email // Usar dados da sessão real
         },
         transports: ['websocket', 'polling']
       })

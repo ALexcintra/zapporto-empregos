@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
+import { rateLimit, rateLimitConfigs } from '@/lib/rate-limit'
 
 // GET - Listar conversas da empresa
 export async function GET(request: NextRequest) {
@@ -161,6 +162,12 @@ export async function GET(request: NextRequest) {
 // POST - Enviar nova mensagem
 export async function POST(request: NextRequest) {
   try {
+    // Aplicar rate limiting para mensagens
+    const rateLimitResponse = rateLimit(request, rateLimitConfigs.contact)
+    if (rateLimitResponse) {
+      return rateLimitResponse
+    }
+
     const session = await getServerSession(authOptions)
     
     if (!session?.user) {

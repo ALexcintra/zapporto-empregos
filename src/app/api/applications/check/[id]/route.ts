@@ -44,7 +44,7 @@ export async function GET(
     }
 
     // Verificar se já se candidatou
-    const existingApplication = await prisma.jobApplication.findUnique({
+    const existingApplication = await prisma.application.findUnique({
       where: {
         candidateId_jobId: {
           candidateId: candidate.id,

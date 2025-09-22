@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { validateCompleteCompanyData, sanitizeCompanyData } from '@/lib/validations/company'
+import { rateLimit, rateLimitConfigs } from '@/lib/rate-limit'
 
 // Interface para dados de registro
 interface RegisterCompanyData {
@@ -21,6 +22,12 @@ interface RegisterCompanyData {
 
 export async function POST(request: NextRequest) {
   try {
+    // Aplicar rate limiting
+    const rateLimitResponse = rateLimit(request, rateLimitConfigs.register)
+    if (rateLimitResponse) {
+      return rateLimitResponse
+    }
+
     // Parse e validação inicial dos dados
     const rawData: RegisterCompanyData = await request.json()
     

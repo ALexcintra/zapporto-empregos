@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -959,4 +959,42 @@ model AuditLog {
   createdAt DateTime @default(now())
   
   @@map("audit_logs")
+}
+
+// Sistema de anúncios globais
+model Announcement {
+  id          String            @id @default(cuid())
+  
+  // Conteúdo
+  title       String
+  message     String
+  type        AnnouncementType  @default(INFO)
+  
+  // Status e configurações
+  isActive    Boolean           @default(true)
+  priority    Int               @default(1) // 1-5, maior = mais importante
+  
+  // Controle de exibição
+  startDate   DateTime?         // Quando começar a mostrar
+  endDate     DateTime?         // Quando parar de mostrar
+  
+  // Configurações visuais
+  showOnce    Boolean           @default(false) // Mostrar apenas uma vez por usuário
+  
+  // Auditoria
+  createdBy   String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  
+  @@map("announcements")
+  @@index([isActive, startDate, endDate])
+  @@index([priority])
+}
+
+enum AnnouncementType {
+  SUCCESS     // Verde - Agradecimentos, conquistas
+  INFO        // Azul - Informações gerais
+  WARNING     // Amarelo - Avisos, manutenção
+  ERROR       // Vermelho - Problemas críticos
+  CELEBRATION // Roxo - Celebrações, marcos
 }

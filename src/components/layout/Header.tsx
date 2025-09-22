@@ -91,6 +91,16 @@ export default function Header({ className = '', variant = 'default' }: HeaderPr
                 Buscar Vagas
               </Button>
             </Link>
+            <Link href="/about">
+              <Button variant="ghost" className="text-gray-600 hover:text-blue-600 hover:bg-blue-50">
+                Sobre
+              </Button>
+            </Link>
+            <Link href="/apoiar">
+              <Button variant="ghost" className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50">
+                💝 Apoiar
+              </Button>
+            </Link>
 
             {session ? (
               <>

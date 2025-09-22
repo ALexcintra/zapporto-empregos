@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { validateCompanyData } from '@/lib/validations/company'
+import { rateLimit, rateLimitConfigs } from '@/lib/rate-limit'
+import { logLoginSuccess, logLoginFailed } from '@/lib/audit-logger'
 
 // Interface para dados de login
 interface LoginCompanyData {
@@ -11,6 +13,12 @@ interface LoginCompanyData {
 
 export async function POST(request: NextRequest) {
   try {
+    // Aplicar rate limiting
+    const rateLimitResponse = rateLimit(request, rateLimitConfigs.login)
+    if (rateLimitResponse) {
+      return rateLimitResponse
+    }
+
     // Parse dos dados
     const rawData: LoginCompanyData = await request.json()
 
@@ -68,6 +76,9 @@ export async function POST(request: NextRequest) {
 
     // Verificar se usuário existe e é uma empresa
     if (!user || user.role !== 'COMPANY' || !user.company) {
+      // Log de tentativa de login falhada
+      logLoginFailed(request, emailValidation.sanitized, 'Usuário não encontrado ou não é empresa')
+      
       return NextResponse.json(
         { 
           success: false, 
@@ -80,6 +91,9 @@ export async function POST(request: NextRequest) {
     // Verificar senha
     const passwordValid = await bcrypt.compare(rawData.password, user.password)
     if (!passwordValid) {
+      // Log de tentativa de login falhada
+      logLoginFailed(request, user.email, 'Senha incorreta')
+      
       return NextResponse.json(
         { 
           success: false, 
@@ -89,8 +103,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Log de segurança (sem dados sensíveis)
-    console.log(`[SECURITY] Login empresa: ${user.email} - ID: ${user.company.id} - ${new Date().toISOString()}`)
+    // Log de login bem-sucedido
+    logLoginSuccess(request, {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      companyId: user.company.id
+    })
 
     // Resposta de sucesso (sem incluir senha)
     return NextResponse.json({

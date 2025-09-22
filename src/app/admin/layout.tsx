@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { 
   LayoutDashboard, 
@@ -18,7 +19,8 @@ import {
   Search,
   Menu,
   X,
-  ChevronDown
+  ChevronDown,
+  Megaphone
 } from 'lucide-react'
 
 interface AdminLayoutProps {
@@ -29,39 +31,30 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const router = useRouter()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [userDropdownOpen, setUserDropdownOpen] = useState(false)
-  const [user, setUser] = useState<any>(null)
   const [notifications, setNotifications] = useState(0)
+  const { data: session, status } = useSession()
 
   useEffect(() => {
-    // Verificar se o usuário está logado e é admin
-    const checkAuth = async () => {
-      try {
-        const userData = localStorage.getItem('user')
-        if (!userData) {
-          router.push('/auth/login')
-          return
-        }
-
-        const user = JSON.parse(userData)
-        if (user.role !== 'ADMIN') {
-          router.push('/')
-          return
-        }
-
-        setUser(user)
-        // Carregar notificações
-        setNotifications(3) // Mock
-      } catch (error) {
-        router.push('/auth/login')
-      }
+    if (status === 'loading') return // Ainda carregando
+    
+    if (status === 'unauthenticated' || !session) {
+      router.push('/auth/login')
+      return
     }
 
-    checkAuth()
-  }, [router])
+    // Verificar se o usuário é admin
+    if (session.user?.role !== 'ADMIN') {
+      router.push('/auth/login')
+      return
+    }
 
-  const handleLogout = () => {
-    localStorage.clear()
-    router.push('/')
+    // Carregar notificações
+    setNotifications(3) // Mock
+  }, [session, status, router])
+
+  const handleLogout = async () => {
+    const { signOut } = await import('next-auth/react')
+    await signOut({ callbackUrl: '/' })
   }
 
   const navigationItems = [
@@ -108,6 +101,12 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       description: 'Sistema de mensagens'
     },
     {
+      name: 'Anúncios',
+      href: '/admin/announcements',
+      icon: Megaphone,
+      description: 'Mensagens na tela principal'
+    },
+    {
       name: 'Segurança',
       href: '/admin/security',
       icon: Shield,
@@ -121,12 +120,16 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     }
   ]
 
-  if (!user) {
+  if (status === 'loading') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
         <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-purple-500"></div>
       </div>
     )
+  }
+
+  if (!session?.user) {
+    return null
   }
 
   return (
@@ -170,11 +173,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
           <div className="flex items-center space-x-3 p-4 bg-gradient-to-r from-purple-50 to-blue-50 rounded-xl">
             <div className="w-12 h-12 bg-gradient-to-r from-purple-500 to-blue-500 rounded-full flex items-center justify-center">
               <span className="text-white font-semibold text-lg">
-                {user.name?.charAt(0).toUpperCase()}
+                {session.user.name?.charAt(0).toUpperCase()}
               </span>
             </div>
             <div className="flex-1">
-              <p className="font-semibold text-gray-900">{user.name}</p>
+              <p className="font-semibold text-gray-900">{session.user.name}</p>
               <p className="text-sm text-gray-500">Administrador</p>
             </div>
             <div className="w-3 h-3 bg-green-400 rounded-full"></div>
@@ -262,7 +265,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
                   >
                     <div className="w-8 h-8 bg-gradient-to-r from-purple-500 to-blue-500 rounded-full flex items-center justify-center">
                       <span className="text-white font-semibold text-sm">
-                        {user.name?.charAt(0).toUpperCase()}
+                        {session.user.name?.charAt(0).toUpperCase()}
                       </span>
                     </div>
                     <ChevronDown className="w-4 h-4 text-gray-600" />

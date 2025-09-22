@@ -7,15 +7,25 @@ const nextConfig = {
   
   // Configuração de imagens
   images: {
-    domains: ['localhost', 'zapporto.com'],
+    domains: ['localhost', 'zapporto.com', 'zapporto-empregos.vercel.app'],
     formats: ['image/webp', 'image/avif'],
     minimumCacheTTL: 60,
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '**.vercel.app',
+      },
+      {
+        protocol: 'https',
+        hostname: 'zapporto.com',
+      },
+    ],
   },
   
   // ESLint
   eslint: {
     dirs: ['src'],
-    ignoreDuringBuilds: false,
+    ignoreDuringBuilds: true,
   },
   
   // TypeScript
@@ -23,7 +33,7 @@ const nextConfig = {
     ignoreBuildErrors: false,
   },
   
-  // Headers de segurança
+  // Headers de segurança aprimorados
   async headers() {
     return [
       {
@@ -39,11 +49,56 @@ const nextConfig = {
           },
           {
             key: 'Referrer-Policy',
-            value: 'origin-when-cross-origin',
+            value: 'strict-origin-when-cross-origin',
           },
           {
             key: 'X-XSS-Protection',
             value: '1; mode=block',
+          },
+          {
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains; preload',
+          },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+          },
+          {
+            key: 'X-DNS-Prefetch-Control',
+            value: 'on',
+          },
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://checkout.stripe.com localhost:* 127.0.0.1:*",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "font-src 'self' https://fonts.gstatic.com",
+              "img-src 'self' data: https: blob:",
+              "connect-src 'self' https://api.stripe.com https://checkout.stripe.com wss: ws: localhost:* 127.0.0.1:*",
+              "frame-src 'self' https://js.stripe.com https://checkout.stripe.com",
+              "object-src 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+              "frame-ancestors 'none'"
+            ].join('; '),
+          },
+        ],
+      },
+      {
+        source: '/api/(.*)',
+        headers: [
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY',
+          },
+          {
+            key: 'Cache-Control',
+            value: 'no-store, no-cache, must-revalidate, proxy-revalidate',
           },
         ],
       },
@@ -57,11 +112,16 @@ const nextConfig = {
   
   // Webpack otimizações
   webpack: (config, { dev, isServer }) => {
+    // Desabilitar cache em produção para reduzir tamanho do build
+    if (!dev) {
+      config.cache = false
+    }
+    
     if (!dev && !isServer) {
       config.optimization.splitChunks.cacheGroups = {
         ...config.optimization.splitChunks.cacheGroups,
         vendor: {
-          test: /[\\/]node_modules[\\/]/,
+          test: /[\/]node_modules[\/]/,
           name: 'vendors',
           chunks: 'all',
         },

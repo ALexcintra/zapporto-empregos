@@ -1,11 +1,51 @@
+'use client'
+
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Search, MapPin, Users, Building2, TrendingUp, Star, ArrowRight, Briefcase, User, Shield } from 'lucide-react'
+import { Search, MapPin, Users, Building2, TrendingUp, Star, ArrowRight, Briefcase, User, Shield, Heart, Coffee } from 'lucide-react'
 import Header from '@/components/layout/Header'
+import AnnouncementModal from '@/components/ui/announcement-modal'
+import { useEffect, useState } from 'react'
+
+interface Stats {
+  activeJobs: number
+  totalCompanies: number
+  totalCandidates: number
+  trustRate: number
+  totalApplications: number
+  recentActivity: number
+}
 
 export default function Home() {
+  const [stats, setStats] = useState<Stats>({
+    activeJobs: 0,
+    totalCompanies: 0,
+    totalCandidates: 0,
+    trustRate: 0,
+    totalApplications: 0,
+    recentActivity: 0
+  })
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        const response = await fetch('/api/stats')
+        const result = await response.json()
+        if (result.success) {
+          setStats(result.data)
+        }
+      } catch (error) {
+        console.error('Erro ao carregar estatísticas:', error)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchStats()
+  }, [])
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100">
       {/* Header/Navbar */}
@@ -26,6 +66,8 @@ export default function Home() {
               ou contrate os melhores talentos da região.
             </p>
             
+
+            
             {/* Search Bar */}
             <div className="max-w-2xl mx-auto mb-8">
               <div className="flex flex-col md:flex-row gap-4 p-6 bg-white rounded-2xl shadow-xl border border-white/20">
@@ -43,34 +85,46 @@ export default function Home() {
                     className="pl-10 h-12 border-gray-200 focus:border-blue-500 text-lg"
                   />
                 </div>
-                <Button className="h-12 px-8 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-lg font-semibold">
-                  Buscar Vagas
-                </Button>
+                <Link href="/jobs">
+                  <Button className="h-12 px-8 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-lg font-semibold">
+                    Buscar Vagas
+                  </Button>
+                </Link>
               </div>
             </div>
 
-            {/* Quick Stats */}
+            {/* Quick Stats - Dados Reais */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 max-w-3xl mx-auto">
               <div className="text-center">
-                <div className="text-3xl font-bold text-blue-600">500+</div>
+                <div className="text-3xl font-bold text-blue-600">
+                  {loading ? '...' : stats.activeJobs}
+                </div>
                 <div className="text-gray-600">Vagas Ativas</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-indigo-600">200+</div>
+                <div className="text-3xl font-bold text-indigo-600">
+                  {loading ? '...' : stats.totalCompanies}
+                </div>
                 <div className="text-gray-600">Empresas</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-purple-600">1000+</div>
+                <div className="text-3xl font-bold text-purple-600">
+                  {loading ? '...' : stats.totalCandidates}
+                </div>
                 <div className="text-gray-600">Candidatos</div>
               </div>
               <div className="text-center">
-                <div className="text-3xl font-bold text-pink-600">95%</div>
-                <div className="text-gray-600">Satisfação</div>
+                <div className="text-3xl font-bold text-pink-600">
+                  {loading ? '...' : `${stats.trustRate}%`}
+                </div>
+                <div className="text-gray-600">Confiança</div>
               </div>
             </div>
           </div>
         </div>
       </section>
+
+
 
       {/* Features Section */}
       <section className="py-16 bg-white/50">
@@ -159,7 +213,7 @@ export default function Home() {
               Pronto para dar o próximo passo?
             </h3>
             <p className="text-xl text-blue-100 mb-8 leading-relaxed">
-              Junte-se a milhares de profissionais e empresas que já encontraram sucesso em nossa plataforma.
+              Junte-se à nossa comunidade e ajude a construir o futuro do trabalho em Porto Seguro.
             </p>
             <div className="flex flex-col md:flex-row gap-4 justify-center">
               <Link href="/auth/register">
@@ -168,11 +222,79 @@ export default function Home() {
                 </Button>
               </Link>
               <Link href="/auth/register">
-                <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 hover:text-white hover:border-white/80 px-8 py-4 text-lg font-semibold">
+                <Button size="lg" className="bg-white/20 text-white border border-white/30 hover:bg-white hover:text-blue-600 px-8 py-4 text-lg font-semibold backdrop-blur-sm">
                   Cadastrar Empresa
                 </Button>
               </Link>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Support Section */}
+      <section className="py-16 bg-gradient-to-br from-emerald-50 to-teal-50">
+        <div className="container mx-auto px-4">
+          <div className="max-w-4xl mx-auto text-center">
+            <div className="flex items-center justify-center mb-6">
+              <div className="w-12 h-12 bg-gradient-to-r from-emerald-600 to-teal-600 rounded-full flex items-center justify-center mr-4">
+                <span className="text-2xl">💝</span>
+              </div>
+              <h3 className="text-3xl font-bold text-gray-900">
+                Apoie Nossa Missão
+              </h3>
+            </div>
+            
+            <p className="text-lg text-gray-600 mb-8 leading-relaxed">
+              O ZapPorto é <strong>100% gratuito</strong> para candidatos e empresas. 
+              Sua doação nos ajuda a manter a plataforma funcionando e crescendo para toda a comunidade.
+            </p>
+            
+            <div className="grid md:grid-cols-3 gap-6 mb-8">
+              <div className="bg-white p-6 rounded-xl shadow-lg border border-emerald-100">
+                <div className="text-emerald-600 text-2xl mb-3">🌱</div>
+                <h4 className="font-semibold text-gray-900 mb-2">Apoiador</h4>
+                <p className="text-sm text-gray-600 mb-3">R$ 10 - R$ 39</p>
+                <p className="text-xs text-gray-500">Badge especial no perfil + nossa gratidão</p>
+              </div>
+              
+              <div className="bg-white p-6 rounded-xl shadow-lg border border-emerald-200 transform scale-105">
+                <div className="text-emerald-600 text-2xl mb-3">🚀</div>
+                <h4 className="font-semibold text-gray-900 mb-2">Contribuidor</h4>
+                <p className="text-sm text-gray-600 mb-3">R$ 40 - R$ 99</p>
+                <p className="text-xs text-gray-500">Badge diferenciado + reconhecimento especial</p>
+              </div>
+              
+              <div className="bg-white p-6 rounded-xl shadow-lg border border-emerald-100">
+                <div className="text-emerald-600 text-2xl mb-3">⭐</div>
+                <h4 className="font-semibold text-gray-900 mb-2">Patrocinador</h4>
+                <p className="text-sm text-gray-600 mb-3">R$ 100</p>
+                <p className="text-xs text-gray-500">Badge premium + nome na página de apoiadores</p>
+              </div>
+            </div>
+            
+            <div className="bg-white/70 p-6 rounded-xl mb-6">
+              <p className="text-sm text-gray-600 mb-4">
+                <strong>💡 Transparência Total:</strong> Cada R$ 10 doado ajuda aproximadamente 5 pessoas a encontrarem emprego. 
+                Seus recursos mantêm nossos servidores funcionando, melhoram a plataforma e expandem nosso alcance.
+              </p>
+            </div>
+            
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link href="/apoiar">
+                <Button className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white px-8 py-3">
+                  💝 Apoiar o Projeto
+                </Button>
+              </Link>
+              <Link href="/apoiar">
+                <Button variant="outline" className="border-emerald-600 text-emerald-600 hover:bg-emerald-50 px-8 py-3">
+                  Saber Mais
+                </Button>
+              </Link>
+            </div>
+            
+            <p className="text-xs text-gray-500 mt-4">
+              Sua doação é voluntária e nos ajuda a manter o ZapPorto gratuito para todos.
+            </p>
           </div>
         </div>
       </section>
@@ -187,7 +309,8 @@ export default function Home() {
                 <span className="text-xl font-bold">ZapPorto Empregos</span>
               </div>
               <p className="text-gray-400 leading-relaxed">
-                Conectando talentos com oportunidades em Porto Seguro, Bahia.
+                Criado com ❤️ por Alexandre de Cintra Martins para conectar 
+                talentos com oportunidades em Porto Seguro, Bahia.
               </p>
             </div>
             <div>
@@ -209,10 +332,19 @@ export default function Home() {
             <div>
               <h4 className="font-semibold mb-4">Suporte</h4>
               <ul className="space-y-2 text-gray-400">
-                <li><a href="#" className="hover:text-white transition-colors">Central de Ajuda</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Contato</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Política de Privacidade</a></li>
+                <li><Link href="/about" className="hover:text-white transition-colors">Sobre Nós</Link></li>
+                <li><Link href="/apoiar" className="hover:text-white transition-colors">💝 Apoiar o Projeto</Link></li>
+                <li><Link href="/help" className="hover:text-white transition-colors">Central de Ajuda</Link></li>
+                <li><Link href="/privacy" className="hover:text-white transition-colors">Política de Privacidade</Link></li>
               </ul>
+              <div className="mt-6">
+                <h5 className="font-semibold mb-2 text-sm">Contato</h5>
+                <p className="text-gray-400 text-sm">
+                  <a href="mailto:contato.zapporto@gmail.com" className="hover:text-white transition-colors">
+                    contato.zapporto@gmail.com
+                  </a>
+                </p>
+              </div>
             </div>
           </div>
           <div className="border-t border-gray-800 mt-12 pt-8 text-center text-gray-400">
@@ -220,6 +352,9 @@ export default function Home() {
           </div>
         </div>
       </footer>
+      
+      {/* Modal de Anúncios */}
+      <AnnouncementModal />
     </main>
   )
 }

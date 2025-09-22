@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
+import { rateLimit, rateLimitConfigs } from '@/lib/rate-limit'
 
 export async function POST(request: NextRequest) {
   try {
+    // Aplicar rate limiting
+    const rateLimitResponse = rateLimit(request, rateLimitConfigs.register)
+    if (rateLimitResponse) {
+      return rateLimitResponse
+    }
+
     // Verificar se o request tem body
     const contentType = request.headers.get('content-type')
     if (!contentType || !contentType.includes('application/json')) {

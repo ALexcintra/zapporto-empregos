@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verificar se já se candidatou
-    const existingApplication = await prisma.jobApplication.findUnique({
+    const existingApplication = await prisma.application.findUnique({
       where: {
         candidateId_jobId: {
           candidateId: candidate.id,
@@ -88,7 +88,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Criar candidatura
-    const application = await prisma.jobApplication.create({
+    const application = await prisma.application.create({
       data: {
         candidateId: candidate.id,
         jobId: jobId,
@@ -163,7 +163,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Buscar candidaturas
-    const applications = await prisma.jobApplication.findMany({
+    const applications = await prisma.application.findMany({
       where: {
         candidateId: candidate.id
       },
